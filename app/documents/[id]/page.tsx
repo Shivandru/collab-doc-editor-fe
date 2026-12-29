@@ -35,7 +35,7 @@ function FormattingToolbar({ editor }: { editor: Editor }) {
     {actions.map((action, index) => <button key={action.label} type="button" className={index === 1 ? "format-italic" : index === 2 ? "format-underline" : undefined} aria-label={action.label} aria-pressed={action.active} title={action.label} onMouseDown={(event) => event.preventDefault()} onClick={action.run}>{action.text}</button>)}
   </div>;
 }
-function DocumentEditor({ id, live }: { id: string; live: LiveDocument }) {
+function DocumentEditor({ id, live, liveError }: { id: string; live: LiveDocument; liveError: string }) {
   const router = useRouter();
   const [document, setDocument] = useState<DocumentItem>(live.document);
   const [title, setTitle] = useState(live.document.title);
@@ -88,7 +88,7 @@ function DocumentEditor({ id, live }: { id: string; live: LiveDocument }) {
       <div className="editor-identity"><span className="editor-label">{document?.role === "viewer" ? "VIEW ONLY" : "DOCUMENT"}</span><input className="document-title" aria-label="Document title" placeholder="Untitled document" maxLength={200} value={title} disabled={!document || document.role === "viewer"} onChange={(event) => { setTitle(event.target.value); markDirty(); }} /></div>
       <div className="actions"><span className="save-status" aria-live="polite">{saving ? "Saving title…" : status === "Failed" ? "Save failed" : dirty ? "Unsaved title" : live.syncStatus}</span>{document && <button className="secondary" onClick={openSharing}>{document.role === "owner" ? "Share" : "Access"}</button>}{document?.role !== "viewer" && <button className="editor-save" onClick={save} disabled={!document || saving}>Save title</button>}</div>
     </header>{editor && document && document.role !== "viewer" && <FormattingToolbar editor={editor} />}</div>
-    {error && <p className="editor-message error">{error}</p>}{!document && !error && <p className="editor-message">Loading document…</p>}
+    {(error || liveError) && <p className="editor-message error">{error || liveError}</p>}{!document && !error && <p className="editor-message">Loading document…</p>}
     <section className="paper" hidden={!document}><EditorContent editor={editor} /></section>
     <Dialog.Root open={shareOpen} onOpenChange={setShareOpen}><Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="dialog-content">
       <div className="dialog-header"><div><Dialog.Title className="dialog-title">Share document</Dialog.Title><Dialog.Description className="dialog-description">Manage who can open this document.</Dialog.Description></div><Dialog.Close className="dialog-close" aria-label="Close">×</Dialog.Close></div>
@@ -102,7 +102,7 @@ function LiveDocumentPage() {
   const { id } = useParams<{ id: string }>();
   const { live, error } = useLiveDocument(id);
   if (!live) return <main className="shell"><p className={error ? "error" : undefined}>{error || "Connecting to document…"}</p><Link href="/documents">← All documents</Link></main>;
-  return <DocumentEditor id={id} live={live} />;
+  return <DocumentEditor id={id} live={live} liveError={error} />;
 }
 
 export default function DocumentPage() {

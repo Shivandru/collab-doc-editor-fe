@@ -7,7 +7,7 @@ import * as Y from "yjs";
 import { api, type DocumentItem } from "@/lib/api";
 
 type Result = { ok: true; update?: Uint8Array } | { ok: false; error: string };
-interface ServerEvents { documentUpdate: (update: Uint8Array) => void }
+interface ServerEvents { documentUpdate: (update: Uint8Array) => void; documentDeleted: () => void }
 interface ClientEvents { joinDocument: (id: string, reply: (result: Result) => void) => void; updateDocument: (id: string, update: Uint8Array, reply: (result: Result) => void) => void }
 export type LiveDocument = { document: DocumentItem; ydoc: Y.Doc; connected: boolean; syncStatus: string; pending: boolean };
 
@@ -21,6 +21,7 @@ export function useLiveDocument(id: string) {
     let unsent = false;
     let pendingCount = 0;
     let ready = false;
+    let removed = false;
     let generation = 0;
     let queued: Uint8Array[] = [];
     let batchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -57,6 +58,14 @@ export function useLiveDocument(id: string) {
         if (cancelled) return;
         role = document.role;
         socket = io(process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000", { auth: { token: session.accessToken }, transports: ["websocket"] });
+        socket.on("documentDeleted", () => {
+          removed = true; ready = false; unsent = false; queued = []; pendingCount = 0; generation += 1;
+          if (batchTimer) clearTimeout(batchTimer);
+          batchTimer = null;
+          setError("This document has been deleted by its owner.");
+          updateStatus(false, "Document deleted");
+          socket?.disconnect();
+        });
         socket.on("documentUpdate", (update) => Y.applyUpdate(ydoc, new Uint8Array(update), "remote"));
         socket.on("connect", () => {
           socket!.timeout(10000).emit("joinDocument", id, (err: Error | null, result?: Result) => {
@@ -70,6 +79,7 @@ export function useLiveDocument(id: string) {
           });
         });
         socket.on("disconnect", () => {
+          if (removed) return;
           if (queued.length || pendingCount) unsent = true;
           if (batchTimer) clearTimeout(batchTimer);
           batchTimer = null; queued = []; pendingCount = 0; generation += 1;
