@@ -21,20 +21,34 @@ export function useLiveDocument(id: string) {
     let unsent = false;
     let pendingCount = 0;
     let ready = false;
+    let generation = 0;
+    let queued: Uint8Array[] = [];
+    let batchTimer: ReturnType<typeof setTimeout> | null = null;
     let role: DocumentItem["role"] | undefined;
     function updateStatus(connected: boolean, syncStatus: string) {
-      if (!cancelled) setLive((current) => current ? { ...current, connected, syncStatus, pending: unsent || pendingCount > 0 } : current);
+      if (!cancelled) setLive((current) => current ? { ...current, connected, syncStatus, pending: unsent || pendingCount > 0 || queued.length > 0 } : current);
     }
     function send(update: Uint8Array) {
       if (!socket?.connected || !ready) { unsent = true; updateStatus(false, "Reconnecting…"); return; }
+      const sentGeneration = generation;
       pendingCount += 1; updateStatus(true, "Saving changes…");
       socket.timeout(10000).emit("updateDocument", id, update, (err: Error | null, result?: Result) => {
+        if (cancelled || sentGeneration !== generation) return;
         pendingCount -= 1;
         if (err || !result?.ok) { unsent = true; ready = false; updateStatus(false, "Live save failed. Reconnecting…"); socket?.disconnect().connect(); return; }
-        updateStatus(true, pendingCount ? "Saving changes…" : "All changes saved");
+        updateStatus(true, pendingCount || queued.length || unsent ? "Saving changes…" : "All changes saved");
       });
     }
-    const onUpdate = (update: Uint8Array, origin: unknown) => { if (origin !== "remote" && role !== "viewer") send(update); };
+    const onUpdate = (update: Uint8Array, origin: unknown) => {
+      if (origin === "remote" || role === "viewer") return;
+      if (!ready || !socket?.connected) { unsent = true; updateStatus(false, "Reconnecting…"); return; }
+      queued.push(update); updateStatus(true, "Saving changes…");
+      if (!batchTimer) batchTimer = setTimeout(() => {
+        batchTimer = null;
+        const batch = queued; queued = [];
+        if (batch.length) send(Y.mergeUpdates(batch));
+      }, 200);
+    };
     ydoc.on("update", onUpdate);
     async function start() {
       try {
@@ -55,12 +69,17 @@ export function useLiveDocument(id: string) {
             if (unsent && role !== "viewer") { unsent = false; send(Y.encodeStateAsUpdate(ydoc)); }
           });
         });
-        socket.on("disconnect", () => { ready = false; updateStatus(false, "Reconnecting…"); });
+        socket.on("disconnect", () => {
+          if (queued.length || pendingCount) unsent = true;
+          if (batchTimer) clearTimeout(batchTimer);
+          batchTimer = null; queued = []; pendingCount = 0; generation += 1;
+          ready = false; updateStatus(false, "Reconnecting…");
+        });
         socket.on("connect_error", () => { if (!cancelled) { if (!ready) setError("Live connection failed. Check the backend and try again."); updateStatus(false, "Connection failed"); } });
       } catch (e) { if (!cancelled) setError(e instanceof Error ? e.message : "Could not open document"); }
     }
     void start();
-    return () => { cancelled = true; ydoc.off("update", onUpdate); socket?.disconnect(); ydoc.destroy(); };
+    return () => { cancelled = true; if (batchTimer) clearTimeout(batchTimer); ydoc.off("update", onUpdate); socket?.disconnect(); ydoc.destroy(); };
   }, [id]);
   return { live, error, setLive };
 }
