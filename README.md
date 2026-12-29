@@ -88,4 +88,6 @@ Typechecks and targeted frontend lint passed during development. A temporary loc
 
 For Vercel, configure the frontend environment values above with the deployed frontend and backend origins. `BACKEND_URL` is used by the build-time rewrite, and `NEXT_PUBLIC_SOCKET_URL` is embedded in the frontend build; redeploy after changing either. Set the backend's `FRONTEND_URL` to the exact Vercel origin, and configure the Google OAuth client's deployed origin and `/api/auth/callback/google` redirect URI. The backend may take time to wake on a free hosting tier.
 
+The Render backend origin is `https://collab-doc-editor-be.onrender.com`. Use it for both `BACKEND_URL` and `NEXT_PUBLIC_SOCKET_URL` in Vercel.
+
 The collaboration service currently assumes **one backend instance**. Live content is persisted in batches; a server failure before a batch is confirmed can lose the pending changes. Deleting a document is permanent. Real-time title synchronization, access removal, comments, version history, and `.docx`/export are not included. See [ARCHITECTURE.md](ARCHITECTURE.md) and [SUBMISSION.md](SUBMISSION.md).
