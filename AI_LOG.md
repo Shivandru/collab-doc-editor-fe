@@ -10,3 +10,4 @@
 - Connected the Tiptap editor to Yjs over Socket.IO, retaining a separate title save. Multi-user browser verification remains pending.
 - Batched local Yjs updates in 200 ms windows and retained unsaved-state tracking until the backend confirms persistence.
 - Added the signed-in user's name and owner-only document delete confirmation on the dashboard. End-to-end verification pending.
+- Drafted submission documentation from the implementation and session record. Live and video URLs, personal AI contributions, automated tests, and live acceptance results still need to be completed.
