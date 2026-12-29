@@ -7,3 +7,4 @@
 - Added owned/shared dashboard sections and a share dialog with viewer/editor permissions; end-to-end permission checks remain pending.
 - Adapted PG Khata's Radix dialog pattern for sharing and the in-app unsaved-changes confirmation. Browser unload warnings remain browser-controlled.
 - Added a document upload control for .txt and .md files up to 500 KB; verification pending backend dependency installation and end-to-end testing.
+- Connected the Tiptap editor to Yjs over Socket.IO, retaining a separate title save. Multi-user browser verification remains pending.

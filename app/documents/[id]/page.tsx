@@ -5,9 +5,11 @@ import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import * as Select from "@radix-ui/react-select";
-import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from "@tiptap/react";
+import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import Collaboration from "@tiptap/extension-collaboration";
 import { api, type DocumentItem, type UserItem } from "@/lib/api";
+import { useLiveDocument, type LiveDocument } from "@/lib/use-live-document";
 
 function FormattingToolbar({ editor }: { editor: Editor }) {
   const active = useEditorState({ editor, selector: ({ editor: current }) => ({
@@ -33,11 +35,10 @@ function FormattingToolbar({ editor }: { editor: Editor }) {
     {actions.map((action, index) => <button key={action.label} type="button" className={index === 1 ? "format-italic" : index === 2 ? "format-underline" : undefined} aria-label={action.label} aria-pressed={action.active} title={action.label} onMouseDown={(event) => event.preventDefault()} onClick={action.run}>{action.text}</button>)}
   </div>;
 }
-function DocumentEditor() {
-  const { id } = useParams<{ id: string }>();
+function DocumentEditor({ id, live }: { id: string; live: LiveDocument }) {
   const router = useRouter();
-  const [document, setDocument] = useState<DocumentItem | null>(null);
-  const [title, setTitle] = useState("");
+  const [document, setDocument] = useState<DocumentItem>(live.document);
+  const [title, setTitle] = useState(live.document.title);
   const [error, setError] = useState(""); const [status, setStatus] = useState("");
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -50,20 +51,20 @@ function DocumentEditor() {
   const [shareError, setShareError] = useState("");
   const revision = useRef(0);
   function markDirty() { revision.current += 1; setDirty(true); setStatus(""); }
-  const editor = useEditor({ extensions: [StarterKit], immediatelyRender: false, onUpdate: markDirty });
-  useEffect(() => { if (!editor) return; api<{ document: DocumentItem }>(`/documents/${id}`).then(({ document: doc }) => { setDocument(doc); setTitle(doc.title); editor.setEditable(doc.role !== "viewer"); editor.commands.setContent(doc.content as JSONContent, { emitUpdate: false }); }).catch((e) => setError(e.message)); }, [id, editor]);
+  const editor = useEditor({ extensions: [StarterKit.configure({ undoRedo: false }), Collaboration.configure({ document: live.ydoc })], immediatelyRender: false, editable: live.connected && document.role !== "viewer" });
+  useEffect(() => { editor?.setEditable(live.connected && document.role !== "viewer", false); }, [editor, live.connected, document.role]);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !live.pending) return;
     function warn(event: BeforeUnloadEvent) { event.preventDefault(); event.returnValue = ""; }
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [dirty, live.pending]);
   async function save() {
-    if (!editor || document?.role === "viewer") return;
+    if (!editor || document.role === "viewer") return;
     if (!title.trim()) { setError("Enter a document title"); setStatus("Failed"); return; }
     const savedRevision = revision.current;
     setSaving(true); setStatus("Saving"); setError("");
-    try { await api(`/documents/${id}`, { method: "PATCH", body: JSON.stringify({ title: title.trim(), content: editor.getJSON() }) }); if (revision.current === savedRevision) { setDirty(false); setStatus("Saved"); } }
+    try { await api(`/documents/${id}`, { method: "PATCH", body: JSON.stringify({ title: title.trim() }) }); if (revision.current === savedRevision) { setDirty(false); setStatus("Saved"); } }
     catch (e) { setStatus("Failed"); setError(e instanceof Error ? e.message : "Save failed"); }
     finally { setSaving(false); }
   }
@@ -83,9 +84,9 @@ function DocumentEditor() {
   }
   return <main className="editor-workspace">
     <div className="editor-chrome"><header className="editor-header">
-      <Link href="/documents" className="editor-back" aria-label="Back to documents" title="Back to documents" onClick={(event) => { if (dirty) { event.preventDefault(); setLeaveOpen(true); } }}>←</Link>
+      <Link href="/documents" className="editor-back" aria-label="Back to documents" title="Back to documents" onClick={(event) => { if (dirty || live.pending) { event.preventDefault(); setLeaveOpen(true); } }}>←</Link>
       <div className="editor-identity"><span className="editor-label">{document?.role === "viewer" ? "VIEW ONLY" : "DOCUMENT"}</span><input className="document-title" aria-label="Document title" placeholder="Untitled document" maxLength={200} value={title} disabled={!document || document.role === "viewer"} onChange={(event) => { setTitle(event.target.value); markDirty(); }} /></div>
-      <div className="actions"><span className="save-status" aria-live="polite">{saving ? "Saving" : status === "Failed" ? "Failed" : dirty ? "Unsaved changes" : status}</span>{document && <button className="secondary" onClick={openSharing}>{document.role === "owner" ? "Share" : "Access"}</button>}{document?.role !== "viewer" && <button className="editor-save" onClick={save} disabled={!document || saving}>Save</button>}</div>
+      <div className="actions"><span className="save-status" aria-live="polite">{saving ? "Saving title…" : status === "Failed" ? "Save failed" : dirty ? "Unsaved title" : live.syncStatus}</span>{document && <button className="secondary" onClick={openSharing}>{document.role === "owner" ? "Share" : "Access"}</button>}{document?.role !== "viewer" && <button className="editor-save" onClick={save} disabled={!document || saving}>Save title</button>}</div>
     </header>{editor && document && document.role !== "viewer" && <FormattingToolbar editor={editor} />}</div>
     {error && <p className="editor-message error">{error}</p>}{!document && !error && <p className="editor-message">Loading document…</p>}
     <section className="paper" hidden={!document}><EditorContent editor={editor} /></section>
@@ -97,6 +98,13 @@ function DocumentEditor() {
   </main>;
 }
 
+function LiveDocumentPage() {
+  const { id } = useParams<{ id: string }>();
+  const { live, error } = useLiveDocument(id);
+  if (!live) return <main className="shell"><p className={error ? "error" : undefined}>{error || "Connecting to document…"}</p><Link href="/documents">← All documents</Link></main>;
+  return <DocumentEditor id={id} live={live} />;
+}
+
 export default function DocumentPage() {
-  return <Suspense fallback={<main className="shell"><p>Loading document…</p></main>}><DocumentEditor /></Suspense>;
+  return <Suspense fallback={<main className="shell"><p>Loading document…</p></main>}><LiveDocumentPage /></Suspense>;
 }
