@@ -2,7 +2,7 @@
 
 ## Links
 
-- **Live product:** [Add deployed frontend URL]
+- **Frontend:** https://collab-doc-tau.vercel.app (live end-to-end verification pending)
 - **Walkthrough video (3–5 minutes):** [Add video URL]
 - **Frontend source:** https://github.com/Shivandru/collab-doc-editor-fe
 - **Backend source:** https://github.com/Shivandru/collab-doc-editor-be

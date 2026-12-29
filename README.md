@@ -2,7 +2,7 @@
 
 A lightweight document editor with Google sign-in, rich-text editing, file import, document sharing and live collaborative editing. The project uses two repositories: [frontend](https://github.com/Shivandru/collab-doc-editor-fe) and [backend](https://github.com/Shivandru/collab-doc-editor-be).
 
-**Live application:** [Add the deployed frontend URL before submission]
+**Frontend:** https://collab-doc-tau.vercel.app (live end-to-end verification pending)
 
 **Walkthrough:** [Add the video URL before submission]
 

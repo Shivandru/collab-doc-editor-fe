@@ -15,6 +15,8 @@ NEXT_PUBLIC_SOCKET_URL=https://collab-doc-editor-be.onrender.com
 
 Set `NEXTAUTH_URL` to the Vercel frontend origin, and configure `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` there. Set `FRONTEND_URL` on Render to that same frontend origin. Add the Vercel origin and its `/api/auth/callback/google` URL to the Google OAuth client. Redeploy the frontend after changing its variables and the backend after changing its variables.
 
+The deployed frontend origin is `https://collab-doc-tau.vercel.app`; its Google callback is `https://collab-doc-tau.vercel.app/api/auth/callback/google`. Live sign-in and collaboration still need verification.
+
 Check sign-in, create a document, enter several paragraphs, save, refresh and reopen it. Sign in with a second Google account and check that the first account's document is neither listed nor accessible by URL.
 
 Document content is saved as live changes arrive. The Save title button saves the title separately. Test collaboration using two signed-in accounts with access to the same document. The collaboration server currently assumes one backend instance.
