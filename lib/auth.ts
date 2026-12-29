@@ -8,7 +8,7 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, account }) {
       if (account) {
         const response = await fetch(`${process.env.BACKEND_URL}/api/auth/google`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: account.id_token }) });
-        if (!response.ok) throw new Error("Backend sign-in failed");
+        if (!response.ok) throw new Error(`Backend sign-in failed (HTTP ${response.status})`);
         const data = await response.json();
         token.userId = data.user.id; token.role = data.user.role; token.backendAccessToken = data.token;
       }
